@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidRankGroup(group) {
+      return group in ['Inicial', 'Técnico', 'Comunidad', 'Avanzado', 'Élite', 'Legendario'];
+    }
+
+    function isConsistentRank(level, questions) {
+      return level >= 1 &&
+        level <= 50 &&
+        (level - 1) * 5 <= questions &&
+        (level == 50 || questions < level * 5);
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'rankLevel',
+          'rankName',
+          'rankGroup',
+          'totalQuestionsAnswered',
+          'totalCorrectAnswers',
+          'streakDays',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'rankLevel',
+          'rankName',
+          'rankGroup',
+          'totalQuestionsAnswered',
+          'totalCorrectAnswers',
+          'streakDays',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() >= 2 &&
+        data.displayName.size() <= 32 &&
+        data.rankLevel is int &&
+        data.rankName is string &&
+        data.rankName.size() >= 2 &&
+        data.rankName.size() <= 40 &&
+        data.rankGroup is string &&
+        isValidRankGroup(data.rankGroup) &&
+        data.totalQuestionsAnswered is int &&
+        data.totalQuestionsAnswered >= 0 &&
+        data.totalQuestionsAnswered <= 100000 &&
+        data.totalCorrectAnswers is int &&
+        data.totalCorrectAnswers >= 0 &&
+        data.totalCorrectAnswers <= 100000 &&
+        data.totalCorrectAnswers <= data.totalQuestionsAnswered &&
+        isConsistentRank(data.rankLevel, data.totalQuestionsAnswered) &&
+        data.streakDays is int &&
+        data.streakDays >= 1 &&
+        data.streakDays <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Public non-PII Global Top 10 leaderboard (no email, phone, or private fields stored)
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if request.query.limit != null &&
+        request.query.limit <= 50 &&
+        resource.data.rankLevel >= 1 &&
+        resource.data.rankLevel <= 50;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        existing().userId == request.auth.uid &&
+        userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'rankLevel',
+          'rankName',
+          'rankGroup',
+          'totalQuestionsAnswered',
+          'totalCorrectAnswers',
+          'streakDays',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(userId) &&
+        existing().userId == request.auth.uid &&
+        userId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public, non-PII ranking entry displayed in the Global Top 10 leaderboard.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID owning this entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown on the Top 10 table.",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "rankLevel": {
+          "type": "integer",
+          "description": "Calculated rank level from 1 to 50 based on answered questions."
+        },
+        "rankName": {
+          "type": "string",
+          "description": "Spanish rank title corresponding to rankLevel.",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "rankGroup": {
+          "type": "string",
+          "description": "Rank tier category.",
+          "enum": ["Inicial", "Técnico", "Comunidad", "Avanzado", "Élite", "Legendario"]
+        },
+        "totalQuestionsAnswered": {
+          "type": "integer",
+          "description": "Total exam questions answered by the user."
+        },
+        "totalCorrectAnswers": {
+          "type": "integer",
+          "description": "Total exam questions answered correctly (<= totalQuestionsAnswered)."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Current active study streak in days."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "rankLevel",
+        "rankName",
+        "rankGroup",
+        "totalQuestionsAnswered",
+        "totalCorrectAnswers",
+        "streakDays",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "LeaderboardEntry" },
+      "description": "Global public leaderboard entries keyed by authenticated user UID. Contains zero PII (no emails or phone numbers)."
+    }
+  }
+}

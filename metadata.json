@@ -1,0 +1,6 @@
+{
+  "name": "API STUDIO",
+  "description": "Academia interactiva de programación con tutor IA paso a paso, catálogo completo de lenguajes, exámenes dinámicos y 50 rangos de progreso.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
